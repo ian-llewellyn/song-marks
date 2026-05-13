@@ -764,7 +764,6 @@ dom.speedSelect.addEventListener("change", () => {
 dom.addMarkerButton.addEventListener("click", () => {
 
     const marker = {
-        id: crypto.randomUUID(),
         time: state.audio.currentTime
     };
 
@@ -773,9 +772,7 @@ dom.addMarkerButton.addEventListener("click", () => {
     sortMarkers();
 
     state.currentMarkerIndex =
-        state.markers.findIndex(
-            m => m.id === marker.id
-        );
+        state.markers.indexOf(marker);
 
     saveSession();
 
