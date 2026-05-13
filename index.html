@@ -491,7 +491,9 @@ const state = {
 
     playbackRate: 1,
 
-    previewTimeoutId: null
+    previewTimeoutId: null,
+
+    wakeLock: null
 };
 
 /* ==========================================================================
@@ -555,6 +557,7 @@ function createAudioElement() {
             state.audio.play();
             return;
         }
+        releaseWakeLock();
         dom.playPauseButton.textContent = "Play";
     });
 
@@ -671,9 +674,11 @@ dom.playPauseButton.addEventListener("click", async () => {
 
     if (state.audio.paused) {
         await state.audio.play();
+        requestWakeLock();
         dom.playPauseButton.textContent = "Pause";
     } else {
         state.audio.pause();
+        releaseWakeLock();
         dom.playPauseButton.textContent = "Play";
     }
 });
@@ -1198,6 +1203,39 @@ function formatTime(seconds) {
 
 function clamp(value, min, max) {
     return Math.max(min, Math.min(max, value));
+}
+
+async function requestWakeLock() {
+
+    try {
+
+        if (
+            "wakeLock" in navigator &&
+            !state.wakeLock
+        ) {
+            state.wakeLock =
+                await navigator.wakeLock.request(
+                    "screen"
+                );
+        }
+
+    } catch (err) {
+        alert(err);
+    }
+}
+
+async function releaseWakeLock() {
+
+    try {
+
+        if (state.wakeLock) {
+            await state.wakeLock.release();
+            state.wakeLock = null;
+        }
+
+    } catch (err) {
+        alert(err);
+    }
 }
 
 function renderAll() {
