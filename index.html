@@ -368,43 +368,14 @@ button.marker-button {
                     padding: 0 12px;
                 "
             ></select>
-        </div>
 
-    </section>
+            <button id="loop-section-button">
+                Loop Section
+             </button>
 
-    <!-- ==============================================================
-         LOOPING
-         ============================================================== -->
-
-    <section class="panel column" id="panel-loop">
-
-        <div class="row space-between">
-            <strong>Loop Section</strong>
-
-            <div class="subtle" id="loop-status">
-                Off
-            </div>
-        </div>
-
-        <div class="row wrap">
-            <button id="loop-start-button">
-                Set Loop Start
-            </button>
-
-            <button id="loop-end-button">
-                Set Loop End
-            </button>
-
-            <button id="loop-toggle-button">
-                Loop Off
-            </button>
-
-            <button
-                id="clear-loop-button"
-                class="danger"
-            >
-                Clear Loop
-            </button>
+            <button id="loop-track-button">
+                Loop Track
+             </button>
         </div>
 
     </section>
@@ -513,9 +484,7 @@ const state = {
 
     currentMarkerIndex: -1,
 
-    loopStart: null,
-    loopEnd: null,
-    loopEnabled: false,
+    loopMode: "off",
 
     playbackRate: 1,
 
@@ -552,11 +521,11 @@ const dom = {
     deleteCurrentMarkerButton:
         document.getElementById("delete-current-marker-button"),
 
-    loopStartButton: document.getElementById("loop-start-button"),
-    loopEndButton: document.getElementById("loop-end-button"),
-    loopToggleButton: document.getElementById("loop-toggle-button"),
-    clearLoopButton: document.getElementById("clear-loop-button"),
-    loopStatus: document.getElementById("loop-status")
+    loopSectionButton:
+        document.getElementById("loop-section-button"),
+
+    loopTrackButton:
+        document.getElementById("loop-track-button")
 };
 
 /* ==========================================================================
@@ -713,19 +682,41 @@ function onTimeUpdate() {
 
 function handleLooping() {
 
-    if (!state.loopEnabled) {
+    if (state.loopMode === "track") {
+
+        if (
+            state.audio.currentTime >=
+            state.audio.duration
+        ) {
+            state.audio.currentTime = 0;
+        }
+
         return;
     }
 
+    if (state.loopMode !== "section") {
+        return;
+    }
+
+    const previous =
+        getPreviousMarkerTime(
+            state.audio.currentTime
+        );
+
+    const next =
+        getNextMarkerTime(
+            state.audio.currentTime
+        );
+
     if (
-        state.loopStart == null ||
-        state.loopEnd == null
+        previous == null ||
+        next == null
     ) {
         return;
     }
 
-    if (state.audio.currentTime >= state.loopEnd) {
-        state.audio.currentTime = state.loopStart;
+    if (state.audio.currentTime >= next) {
+        state.audio.currentTime = previous;
     }
 }
 
@@ -854,6 +845,32 @@ function jumpToMarker(index) {
     renderMarkers();
 }
 
+function getPreviousMarkerTime(time) {
+
+    let previous = null;
+
+    for (const marker of state.markers) {
+
+        if (marker.time < time) {
+            previous = marker.time;
+        }
+    }
+
+    return previous;
+}
+
+function getNextMarkerTime(time) {
+
+    for (const marker of state.markers) {
+
+        if (marker.time > time) {
+            return marker.time;
+        }
+    }
+
+    return null;
+}
+
 dom.prevMarkerButton.addEventListener("click", () => {
 
     if (state.markers.length === 0) {
@@ -971,74 +988,40 @@ function previewAudio() {
    LOOPING
    ========================================================================== */
 
-dom.loopStartButton.addEventListener("click", () => {
+dom.loopSectionButton.addEventListener("click", () => {
 
-    state.loopStart = state.audio.currentTime;
+    state.loopMode =
+        state.loopMode === "section"
+            ? "off"
+            : "section";
 
-    saveSession();
-
-    renderLoopState();
-
-    renderTimelineMarkers();
+    renderLoopButtons();
 });
 
-dom.loopEndButton.addEventListener("click", () => {
+dom.loopTrackButton.addEventListener("click", () => {
 
-    state.loopEnd = state.audio.currentTime;
+    state.loopMode =
+        state.loopMode === "track"
+            ? "off"
+            : "track";
 
-    saveSession();
+    state.audio.loop =
+        state.loopMode === "track";
 
-    renderLoopState();
-
-    renderTimelineMarkers();
+    renderLoopButtons();
 });
 
-dom.loopToggleButton.addEventListener("click", () => {
+function renderLoopButtons() {
 
-    state.loopEnabled = !state.loopEnabled;
+    dom.loopSectionButton.classList.toggle(
+        "primary",
+        state.loopMode === "section"
+    );
 
-    renderLoopState();
-});
-
-dom.clearLoopButton.addEventListener("click", () => {
-
-    state.loopStart = null;
-    state.loopEnd = null;
-    state.loopEnabled = false;
-
-    saveSession();
-
-    renderLoopState();
-
-    renderTimelineMarkers();
-});
-
-function renderLoopState() {
-
-    if (
-        state.loopStart == null ||
-        state.loopEnd == null
-    ) {
-        dom.loopStatus.textContent = "Off";
-        dom.loopToggleButton.textContent =
-            "Loop Off";
-
-        return;
-    }
-
-    if (state.loopEnabled) {
-        dom.loopStatus.textContent =
-            `${formatTime(state.loopStart)} → ${formatTime(state.loopEnd)}`;
-
-        dom.loopToggleButton.textContent =
-            "Loop On";
-    } else {
-        dom.loopStatus.textContent =
-            "Ready";
-
-        dom.loopToggleButton.textContent =
-            "Loop Off";
-    }
+    dom.loopTrackButton.classList.toggle(
+        "primary",
+        state.loopMode === "track"
+    );
 }
 
 /* ==========================================================================
@@ -1198,7 +1181,7 @@ function clamp(value, min, max) {
 function renderAll() {
     renderMarkers();
     renderSpeedButtons();
-    renderLoopState();
+    renderLoopButtons();
     renderTimelineMarkers();
 
     updateTimeDisplay();
