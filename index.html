@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta
+    name="viewport"
+    content="width=device-width, initial-scale=1, viewport-fit=cover"
+/>
+
+<title>Practice Loop Tool</title>
+
+<style>
+/* ==========================================================================
+   RESET
+   ========================================================================== */
+
+* {
+    box-sizing: border-box;
+}
+
+html,
+body {
+    margin: 0;
+    padding: 0;
+    background: #111;
+    color: #eee;
+    font-family: system-ui, sans-serif;
+    touch-action: manipulation;
+}
+
+button,
+input,
+select {
+    font: inherit;
+}
+
+/* ==========================================================================
+   LAYOUT
+   ========================================================================== */
+
+:root {
+    --gap: 12px;
+    --radius: 12px;
+
+    --bg: #111;
+    --panel: #1c1c1c;
+    --panel-2: #262626;
+
+    --text: #eee;
+    --muted: #aaa;
+
+    --accent: #3ea6ff;
+    --danger: #ff5d5d;
+
+    --button-height: 64px;
+}
+
+body {
+    padding:
+        calc(env(safe-area-inset-top) + 12px)
+        12px
+        calc(env(safe-area-inset-bottom) + 12px);
+}
+
+.app {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+    max-width: 900px;
+    margin: 0 auto;
+}
+
+.panel {
+    background: var(--panel);
+    border-radius: var(--radius);
+    padding: 12px;
+}
+
+.row {
+    display: flex;
+    gap: var(--gap);
+    align-items: center;
+}
+
+.row.wrap {
+    flex-wrap: wrap;
+}
+
+.row.space-between {
+    justify-content: space-between;
+}
+
+.column {
+    display: flex;
+    flex-direction: column;
+    gap: var(--gap);
+}
+
+/* ==========================================================================
+   BUTTONS
+   ========================================================================== */
+
+button {
+    border: none;
+    border-radius: var(--radius);
+    background: var(--panel-2);
+    color: var(--text);
+    min-height: var(--button-height);
+    padding: 0 18px;
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
+}
+
+button:active {
+    transform: scale(0.98);
+}
+
+button.primary {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+}
+
+button.danger {
+    background: var(--danger);
+    color: white;
+}
+
+button.small {
+    min-height: 48px;
+    padding: 0 14px;
+}
+
+button.marker-button {
+    width: 100%;
+    justify-content: flex-start;
+    text-align: left;
+    display: flex;
+    align-items: center;
+}
+
+/* ==========================================================================
+   FILE INPUT
+   ========================================================================== */
+
+.file-input {
+    width: 100%;
+    font-size: 16px;
+}
+
+/* ==========================================================================
+   TIMELINE
+   ========================================================================== */
+
+.timeline-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.timeline-bar {
+    position: relative;
+    height: 28px;
+    background: #000;
+    border-radius: 999px;
+    overflow: hidden;
+}
+
+.timeline-progress {
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 0%;
+    background: var(--accent);
+}
+
+.timeline-markers {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+
+.timeline-marker {
+    position: absolute;
+    top: 0;
+    width: 3px;
+    height: 100%;
+    background: #ffcf40;
+    transform: translateX(-50%);
+}
+
+.timeline-loop-start {
+    background: #6dff8c;
+}
+
+.timeline-loop-end {
+    background: #ff8f6d;
+}
+
+/* ==========================================================================
+   TIME DISPLAY
+   ========================================================================== */
+
+.time-display {
+    font-size: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+
+.subtle {
+    color: var(--muted);
+}
+
+/* ==========================================================================
+   SPEED BUTTONS
+   ========================================================================== */
+
+.speed-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--gap);
+}
+
+.speed-button.active {
+    background: var(--accent);
+    color: #000;
+    font-weight: 700;
+}
+
+/* ==========================================================================
+   MARKERS
+   ========================================================================== */
+
+.marker-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 300px;
+    overflow-y: auto;
+}
+
+.marker-meta {
+    font-size: 14px;
+    color: var(--muted);
+}
+
+.marker-current {
+    outline: 3px solid var(--accent);
+}
+
+/* ==========================================================================
+   FINE CONTROLS
+   ========================================================================== */
+
+.nudge-grid {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: var(--gap);
+}
+
+/* ==========================================================================
+   MOBILE
+   ========================================================================== */
+
+@media (max-width: 640px) {
+    .speed-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    .nudge-grid {
+        grid-template-columns: repeat(2, 1fr);
+    }
+
+    button {
+        font-size: 18px;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<div class="app">
+
+    <!-- ==============================================================
+         AUDIO LOADING
+         ============================================================== -->
+
+    <section class="panel column" id="panel-file">
+        <div class="row space-between">
+            <strong>Audio File</strong>
+            <span class="subtle" id="session-status">
+                No session loaded
+            </span>
+        </div>
+
+        <input
+            id="file-input"
+            class="file-input"
+            type="file"
+            accept="audio/*"
+        />
+
+        <div class="subtle">
+            Markers persist locally for this browser.
+        </div>
+    </section>
+
+    <!-- ==============================================================
+         TRANSPORT
+         ============================================================== -->
+
+    <section class="panel column" id="panel-transport">
+
+        <div class="row space-between">
+            <div class="time-display" id="time-display">
+                00:00.000
+            </div>
+
+            <div class="subtle" id="duration-display">
+                / 00:00.000
+            </div>
+        </div>
+
+        <div class="timeline-panel">
+            <div class="timeline-bar" id="timeline-bar">
+                <div
+                    class="timeline-progress"
+                    id="timeline-progress"
+                ></div>
+
+                <div
+                    class="timeline-markers"
+                    id="timeline-markers"
+                ></div>
+            </div>
+        </div>
+
+        <div class="row wrap">
+            <button
+                id="play-pause-button"
+                class="primary"
+            >
+                Play
+            </button>
+
+            <button
+                id="prev-marker-button"
+            >
+                ◀ Marker
+            </button>
+
+            <button
+                id="next-marker-button"
+            >
+                Marker ▶
+            </button>
+        </div>
+
+    </section>
+
+    <!-- ==============================================================
+         SPEED
+         ============================================================== -->
+
+    <section class="panel column" id="panel-speed">
+
+        <strong>Playback Speed</strong>
+
+        <div class="speed-grid" id="speed-grid"></div>
+
+    </section>
+
+    <!-- ==============================================================
+         LOOPING
+         ============================================================== -->
+
+    <section class="panel column" id="panel-loop">
+
+        <div class="row space-between">
+            <strong>Loop Section</strong>
+
+            <div class="subtle" id="loop-status">
+                Off
+            </div>
+        </div>
+
+        <div class="row wrap">
+            <button id="loop-start-button">
+                Set Loop Start
+            </button>
+
+            <button id="loop-end-button">
+                Set Loop End
+            </button>
+
+            <button id="loop-toggle-button">
+                Loop Off
+            </button>
+
+            <button
+                id="clear-loop-button"
+                class="danger"
+            >
+                Clear Loop
+            </button>
+        </div>
+
+    </section>
+
+    <!-- ==============================================================
+         MARKER CREATION
+         ============================================================== -->
+
+    <section class="panel column" id="panel-markers">
+
+        <div class="row space-between">
+            <strong>Markers</strong>
+
+            <span class="subtle" id="marker-count">
+                0 markers
+            </span>
+        </div>
+
+        <div class="row wrap">
+            <button
+                id="add-marker-button"
+                class="primary"
+            >
+                Add Marker
+            </button>
+
+            <button
+                id="delete-current-marker-button"
+                class="danger"
+            >
+                Delete Current
+            </button>
+        </div>
+
+        <div class="nudge-grid">
+            <button
+                class="small"
+                data-nudge="-0.05"
+            >
+                -50ms
+            </button>
+
+            <button
+                class="small"
+                data-nudge="-0.01"
+            >
+                -10ms
+            </button>
+
+            <button
+                class="small"
+                data-nudge="0.01"
+            >
+                +10ms
+            </button>
+
+            <button
+                class="small"
+                data-nudge="0.05"
+            >
+                +50ms
+            </button>
+        </div>
+
+        <div class="subtle">
+            Nudging previews ~1 second of audio automatically.
+        </div>
+
+        <div
+            class="marker-list"
+            id="marker-list"
+        ></div>
+
+    </section>
+
+</div>
+
+<script>
+/* ==========================================================================
+   CONFIG
+   ========================================================================== */
+
+const SPEED_OPTIONS = [
+    0.25,
+    0.5,
+    0.75,
+    1,
+    1.25,
+    1.5,
+    1.75,
+    2
+];
+
+const PREVIEW_DURATION_SECONDS = 1.0;
+
+/* ==========================================================================
+   STATE
+   ========================================================================== */
+
+const state = {
+    audio: null,
+
+    fileName: null,
+
+    markers: [],
+
+    currentMarkerIndex: -1,
+
+    loopStart: null,
+    loopEnd: null,
+    loopEnabled: false,
+
+    playbackRate: 1,
+
+    previewTimeoutId: null
+};
+
+/* ==========================================================================
+   DOM
+   ========================================================================== */
+
+const dom = {
+    fileInput: document.getElementById("file-input"),
+
+    sessionStatus: document.getElementById("session-status"),
+
+    playPauseButton: document.getElementById("play-pause-button"),
+
+    prevMarkerButton: document.getElementById("prev-marker-button"),
+    nextMarkerButton: document.getElementById("next-marker-button"),
+
+    timeDisplay: document.getElementById("time-display"),
+    durationDisplay: document.getElementById("duration-display"),
+
+    timelineBar: document.getElementById("timeline-bar"),
+    timelineProgress: document.getElementById("timeline-progress"),
+    timelineMarkers: document.getElementById("timeline-markers"),
+
+    speedGrid: document.getElementById("speed-grid"),
+
+    markerList: document.getElementById("marker-list"),
+    markerCount: document.getElementById("marker-count"),
+
+    addMarkerButton: document.getElementById("add-marker-button"),
+    deleteCurrentMarkerButton:
+        document.getElementById("delete-current-marker-button"),
+
+    loopStartButton: document.getElementById("loop-start-button"),
+    loopEndButton: document.getElementById("loop-end-button"),
+    loopToggleButton: document.getElementById("loop-toggle-button"),
+    clearLoopButton: document.getElementById("clear-loop-button"),
+    loopStatus: document.getElementById("loop-status")
+};
+
+/* ==========================================================================
+   AUDIO SETUP
+   ========================================================================== */
+
+function createAudioElement() {
+    const audio = new Audio();
+
+    audio.preload = "auto";
+
+    audio.preservesPitch = true;
+    audio.webkitPreservesPitch = true;
+
+    audio.addEventListener("timeupdate", onTimeUpdate);
+
+    audio.addEventListener("loadedmetadata", () => {
+        updateDurationDisplay();
+        renderTimelineMarkers();
+    });
+
+    audio.addEventListener("ended", () => {
+        dom.playPauseButton.textContent = "Play";
+    });
+
+    return audio;
+}
+
+state.audio = createAudioElement();
+
+/* ==========================================================================
+   STORAGE
+   ========================================================================== */
+
+function getSessionStorageKey(fileName) {
+    return `practice-loop-tool:${fileName}`;
+}
+
+function saveSession() {
+    if (!state.fileName) {
+        return;
+    }
+
+    const payload = {
+        markers: state.markers,
+        loopStart: state.loopStart,
+        loopEnd: state.loopEnd,
+        playbackRate: state.playbackRate
+    };
+
+    localStorage.setItem(
+        getSessionStorageKey(state.fileName),
+        JSON.stringify(payload)
+    );
+}
+
+function loadSession(fileName) {
+    const raw = localStorage.getItem(
+        getSessionStorageKey(fileName)
+    );
+
+    if (!raw) {
+        resetSessionState();
+        return;
+    }
+
+    try {
+        const parsed = JSON.parse(raw);
+
+        state.markers = parsed.markers || [];
+
+        state.loopStart =
+            parsed.loopStart ?? null;
+
+        state.loopEnd =
+            parsed.loopEnd ?? null;
+
+        state.playbackRate =
+            parsed.playbackRate || 1;
+
+        state.audio.playbackRate =
+            state.playbackRate;
+
+    } catch (err) {
+        console.error(err);
+        resetSessionState();
+    }
+}
+
+function resetSessionState() {
+    state.markers = [];
+    state.currentMarkerIndex = -1;
+
+    state.loopStart = null;
+    state.loopEnd = null;
+
+    state.playbackRate = 1;
+
+    state.audio.playbackRate = 1;
+}
+
+/* ==========================================================================
+   FILE LOADING
+   ========================================================================== */
+
+dom.fileInput.addEventListener("change", async (event) => {
+
+    const file = event.target.files[0];
+
+    if (!file) {
+        return;
+    }
+
+    state.fileName = file.name;
+
+    loadSession(file.name);
+
+    const objectUrl = URL.createObjectURL(file);
+
+    state.audio.src = objectUrl;
+
+    updateSessionStatus();
+
+    renderAll();
+});
+
+/* ==========================================================================
+   PLAYBACK
+   ========================================================================== */
+
+dom.playPauseButton.addEventListener("click", async () => {
+
+    if (!state.audio.src) {
+        return;
+    }
+
+    if (state.audio.paused) {
+        await state.audio.play();
+        dom.playPauseButton.textContent = "Pause";
+    } else {
+        state.audio.pause();
+        dom.playPauseButton.textContent = "Play";
+    }
+});
+
+function onTimeUpdate() {
+
+    updateTimeDisplay();
+
+    updateTimelineProgress();
+
+    handleLooping();
+}
+
+function handleLooping() {
+
+    if (!state.loopEnabled) {
+        return;
+    }
+
+    if (
+        state.loopStart == null ||
+        state.loopEnd == null
+    ) {
+        return;
+    }
+
+    if (state.audio.currentTime >= state.loopEnd) {
+        state.audio.currentTime = state.loopStart;
+    }
+}
+
+/* ==========================================================================
+   SPEED CONTROLS
+   ========================================================================== */
+
+function renderSpeedButtons() {
+
+    dom.speedGrid.innerHTML = "";
+
+    for (const speed of SPEED_OPTIONS) {
+
+        const button = document.createElement("button");
+
+        button.className = "speed-button";
+
+        if (speed === state.playbackRate) {
+            button.classList.add("active");
+        }
+
+        button.textContent = `${speed}x`;
+
+        button.addEventListener("click", () => {
+
+            state.playbackRate = speed;
+
+            state.audio.playbackRate = speed;
+
+            saveSession();
+
+            renderSpeedButtons();
+        });
+
+        dom.speedGrid.appendChild(button);
+    }
+}
+
+/* ==========================================================================
+   MARKERS
+   ========================================================================== */
+
+dom.addMarkerButton.addEventListener("click", () => {
+
+    const marker = {
+        id: crypto.randomUUID(),
+        time: state.audio.currentTime
+    };
+
+    state.markers.push(marker);
+
+    sortMarkers();
+
+    state.currentMarkerIndex =
+        state.markers.findIndex(
+            m => m.id === marker.id
+        );
+
+    saveSession();
+
+    renderAll();
+});
+
+function sortMarkers() {
+    state.markers.sort((a, b) => a.time - b.time);
+}
+
+function renderMarkers() {
+
+    dom.markerList.innerHTML = "";
+
+    state.markers.forEach((marker, index) => {
+
+        const button = document.createElement("button");
+
+        button.className = "marker-button";
+
+        if (index === state.currentMarkerIndex) {
+            button.classList.add("marker-current");
+        }
+
+        button.innerHTML = `
+            <div class="column">
+                <div>
+                    Marker ${index + 1}
+                </div>
+
+                <div class="marker-meta">
+                    ${formatTime(marker.time)}
+                </div>
+            </div>
+        `;
+
+        button.addEventListener("click", () => {
+
+            state.currentMarkerIndex = index;
+
+            jumpToMarker(index);
+
+            renderMarkers();
+        });
+
+        dom.markerList.appendChild(button);
+    });
+
+    dom.markerCount.textContent =
+        `${state.markers.length} markers`;
+}
+
+function jumpToMarker(index) {
+
+    if (
+        index < 0 ||
+        index >= state.markers.length
+    ) {
+        return;
+    }
+
+    state.currentMarkerIndex = index;
+
+    state.audio.currentTime =
+        state.markers[index].time;
+
+    renderMarkers();
+}
+
+dom.prevMarkerButton.addEventListener("click", () => {
+
+    if (state.markers.length === 0) {
+        return;
+    }
+
+    if (state.currentMarkerIndex <= 0) {
+        state.currentMarkerIndex = 0;
+    } else {
+        state.currentMarkerIndex--;
+    }
+
+    jumpToMarker(state.currentMarkerIndex);
+});
+
+dom.nextMarkerButton.addEventListener("click", () => {
+
+    if (state.markers.length === 0) {
+        return;
+    }
+
+    if (
+        state.currentMarkerIndex >=
+        state.markers.length - 1
+    ) {
+        state.currentMarkerIndex =
+            state.markers.length - 1;
+    } else {
+        state.currentMarkerIndex++;
+    }
+
+    jumpToMarker(state.currentMarkerIndex);
+});
+
+dom.deleteCurrentMarkerButton.addEventListener("click", () => {
+
+    if (state.currentMarkerIndex < 0) {
+        return;
+    }
+
+    state.markers.splice(
+        state.currentMarkerIndex,
+        1
+    );
+
+    if (
+        state.currentMarkerIndex >=
+        state.markers.length
+    ) {
+        state.currentMarkerIndex =
+            state.markers.length - 1;
+    }
+
+    saveSession();
+
+    renderAll();
+});
+
+/* ==========================================================================
+   MARKER NUDGE
+   ========================================================================== */
+
+document.querySelectorAll("[data-nudge]").forEach(button => {
+
+    button.addEventListener("click", () => {
+
+        if (state.currentMarkerIndex < 0) {
+            return;
+        }
+
+        const delta =
+            Number(button.dataset.nudge);
+
+        const marker =
+            state.markers[state.currentMarkerIndex];
+
+        marker.time += delta;
+
+        marker.time = clamp(
+            marker.time,
+            0,
+            state.audio.duration || 0
+        );
+
+        sortMarkers();
+
+        state.audio.currentTime = marker.time;
+
+        previewAudio();
+
+        saveSession();
+
+        renderAll();
+    });
+});
+
+function previewAudio() {
+
+    clearTimeout(state.previewTimeoutId);
+
+    state.audio.play();
+
+    state.previewTimeoutId = setTimeout(() => {
+
+        state.audio.pause();
+
+        dom.playPauseButton.textContent = "Play";
+
+    }, PREVIEW_DURATION_SECONDS * 1000);
+
+    dom.playPauseButton.textContent = "Pause";
+}
+
+/* ==========================================================================
+   LOOPING
+   ========================================================================== */
+
+dom.loopStartButton.addEventListener("click", () => {
+
+    state.loopStart = state.audio.currentTime;
+
+    saveSession();
+
+    renderLoopState();
+
+    renderTimelineMarkers();
+});
+
+dom.loopEndButton.addEventListener("click", () => {
+
+    state.loopEnd = state.audio.currentTime;
+
+    saveSession();
+
+    renderLoopState();
+
+    renderTimelineMarkers();
+});
+
+dom.loopToggleButton.addEventListener("click", () => {
+
+    state.loopEnabled = !state.loopEnabled;
+
+    renderLoopState();
+});
+
+dom.clearLoopButton.addEventListener("click", () => {
+
+    state.loopStart = null;
+    state.loopEnd = null;
+    state.loopEnabled = false;
+
+    saveSession();
+
+    renderLoopState();
+
+    renderTimelineMarkers();
+});
+
+function renderLoopState() {
+
+    if (
+        state.loopStart == null ||
+        state.loopEnd == null
+    ) {
+        dom.loopStatus.textContent = "Off";
+        dom.loopToggleButton.textContent =
+            "Loop Off";
+
+        return;
+    }
+
+    if (state.loopEnabled) {
+        dom.loopStatus.textContent =
+            `${formatTime(state.loopStart)} → ${formatTime(state.loopEnd)}`;
+
+        dom.loopToggleButton.textContent =
+            "Loop On";
+    } else {
+        dom.loopStatus.textContent =
+            "Ready";
+
+        dom.loopToggleButton.textContent =
+            "Loop Off";
+    }
+}
+
+/* ==========================================================================
+   TIMELINE
+   ========================================================================== */
+
+function updateTimelineProgress() {
+
+    if (!state.audio.duration) {
+        return;
+    }
+
+    const percent =
+        (
+            state.audio.currentTime /
+            state.audio.duration
+        ) * 100;
+
+    dom.timelineProgress.style.width =
+        `${percent}%`;
+}
+
+function renderTimelineMarkers() {
+
+    dom.timelineMarkers.innerHTML = "";
+
+    if (!state.audio.duration) {
+        return;
+    }
+
+    for (const marker of state.markers) {
+
+        const element =
+            document.createElement("div");
+
+        element.className =
+            "timeline-marker";
+
+        element.style.left =
+            `${
+                (marker.time / state.audio.duration) * 100
+            }%`;
+
+        dom.timelineMarkers.appendChild(element);
+    }
+
+    if (state.loopStart != null) {
+
+        const start =
+            document.createElement("div");
+
+        start.className =
+            "timeline-marker timeline-loop-start";
+
+        start.style.left =
+            `${
+                (state.loopStart / state.audio.duration) * 100
+            }%`;
+
+        dom.timelineMarkers.appendChild(start);
+    }
+
+    if (state.loopEnd != null) {
+
+        const end =
+            document.createElement("div");
+
+        end.className =
+            "timeline-marker timeline-loop-end";
+
+        end.style.left =
+            `${
+                (state.loopEnd / state.audio.duration) * 100
+            }%`;
+
+        dom.timelineMarkers.appendChild(end);
+    }
+}
+
+dom.timelineBar.addEventListener("click", (event) => {
+
+    if (!state.audio.duration) {
+        return;
+    }
+
+    const rect =
+        dom.timelineBar.getBoundingClientRect();
+
+    const x =
+        event.clientX - rect.left;
+
+    const ratio =
+        x / rect.width;
+
+    state.audio.currentTime =
+        ratio * state.audio.duration;
+});
+
+/* ==========================================================================
+   DISPLAY
+   ========================================================================== */
+
+function updateTimeDisplay() {
+
+    dom.timeDisplay.textContent =
+        formatTime(state.audio.currentTime);
+}
+
+function updateDurationDisplay() {
+
+    dom.durationDisplay.textContent =
+        `/ ${formatTime(state.audio.duration)}`;
+}
+
+function updateSessionStatus() {
+
+    if (!state.fileName) {
+        dom.sessionStatus.textContent =
+            "No session loaded";
+
+        return;
+    }
+
+    dom.sessionStatus.textContent =
+        state.fileName;
+}
+
+function formatTime(seconds) {
+
+    if (!Number.isFinite(seconds)) {
+        return "00:00.000";
+    }
+
+    const minutes =
+        Math.floor(seconds / 60);
+
+    const secs =
+        Math.floor(seconds % 60);
+
+    const millis =
+        Math.floor(
+            (seconds % 1) * 1000
+        );
+
+    return [
+        String(minutes).padStart(2, "0"),
+        String(secs).padStart(2, "0")
+    ].join(":") +
+    "." +
+    String(millis).padStart(3, "0");
+}
+
+function clamp(value, min, max) {
+    return Math.max(min, Math.min(max, value));
+}
+
+function renderAll() {
+    renderMarkers();
+    renderSpeedButtons();
+    renderLoopState();
+    renderTimelineMarkers();
+
+    updateTimeDisplay();
+    updateDurationDisplay();
+    updateSessionStatus();
+}
+
+/* ==========================================================================
+   INITIAL RENDER
+   ========================================================================== */
+
+renderAll();
+</script>
+
+</body>
+</html>
