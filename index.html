@@ -486,6 +486,9 @@ const state = {
 
     loopMode: "off",
 
+    activeLoopStart: null,
+    activeLoopEnd: null,
+
     playbackRate: 1,
 
     previewTimeoutId: null
@@ -548,6 +551,10 @@ function createAudioElement() {
     });
 
     audio.addEventListener("ended", () => {
+        if (state.loopMode === "section") {
+            state.audio.play();
+            return;
+        }
         dom.playPauseButton.textContent = "Play";
     });
 
@@ -682,42 +689,25 @@ function onTimeUpdate() {
 
 function handleLooping() {
 
-    if (state.loopMode === "track") {
-
-        if (
-            state.audio.currentTime >=
-            state.audio.duration
-        ) {
-            state.audio.currentTime = 0;
-        }
-
-        return;
-    }
-
     if (state.loopMode !== "section") {
         return;
     }
 
-    const previous =
-        getPreviousMarkerTime(
-            state.audio.currentTime
-        );
-
-    const next =
-        getNextMarkerTime(
-            state.audio.currentTime
-        );
-
     if (
-        previous == null ||
-        next == null
+        state.activeLoopStart == null ||
+        state.activeLoopEnd == null
     ) {
         return;
     }
 
-    if (state.audio.currentTime >= next) {
-        state.audio.currentTime = previous;
-    }
+    if (
+        state.audio.currentTime >=
+        state.activeLoopEnd
+    ) {
+        state.audio.currentTime =
+            state.activeLoopStart;
+     }
+
 }
 
 /* ==========================================================================
@@ -844,11 +834,11 @@ function jumpToMarker(index) {
 
 function getPreviousMarkerTime(time) {
 
-    let previous = null;
+    let previous = 0;
 
     for (const marker of state.markers) {
 
-        if (marker.time < time) {
+        if (marker.time <= time) {
             previous = marker.time;
         }
     }
@@ -865,7 +855,7 @@ function getNextMarkerTime(time) {
         }
     }
 
-    return null;
+    return state.audio.duration;
 }
 
 dom.prevMarkerButton.addEventListener("click", () => {
@@ -987,10 +977,36 @@ function previewAudio() {
 
 dom.loopSectionButton.addEventListener("click", () => {
 
-    state.loopMode =
-        state.loopMode === "section"
-            ? "off"
-            : "section";
+    if (state.loopMode === "section") {
+
+        state.loopMode = "off";
+
+        state.activeLoopStart = null;
+        state.activeLoopEnd = null;
+
+    } else {
+
+        const currentTime =
+            state.audio.currentTime;
+
+        const previous =
+            getPreviousMarkerTime(currentTime);
+
+        const next =
+            getNextMarkerTime(currentTime);
+
+        if (
+            previous == null ||
+            next == null
+        ) {
+            return;
+        }
+
+        state.activeLoopStart = previous;
+        state.activeLoopEnd = next;
+
+        state.loopMode = "section";
+    }
 
     renderLoopButtons();
 });
