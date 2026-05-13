@@ -356,19 +356,19 @@ button.marker-button {
             >
                 Marker ▶
             </button>
+
+            <select
+                id="speed-select"
+                style="
+                    min-height: var(--button-height);
+                    border-radius: var(--radius);
+                    background: var(--panel-2);
+                    color: var(--text);
+                    border: none;
+                    padding: 0 12px;
+                "
+            ></select>
         </div>
-
-    </section>
-
-    <!-- ==============================================================
-         SPEED
-         ============================================================== -->
-
-    <section class="panel column" id="panel-speed">
-
-        <strong>Playback Speed</strong>
-
-        <div class="speed-grid" id="speed-grid"></div>
 
     </section>
 
@@ -543,7 +543,7 @@ const dom = {
     timelineProgress: document.getElementById("timeline-progress"),
     timelineMarkers: document.getElementById("timeline-markers"),
 
-    speedGrid: document.getElementById("speed-grid"),
+    speedSelect: document.getElementById("speed-select"),
 
     markerList: document.getElementById("marker-list"),
     markerCount: document.getElementById("marker-count"),
@@ -735,34 +735,36 @@ function handleLooping() {
 
 function renderSpeedButtons() {
 
-    dom.speedGrid.innerHTML = "";
+    dom.speedSelect.innerHTML = "";
 
     for (const speed of SPEED_OPTIONS) {
 
-        const button = document.createElement("button");
+        const option = document.createElement("option");
 
-        button.className = "speed-button";
+        option.value = speed;
+        option.textContent = `${speed}x`;
 
         if (speed === state.playbackRate) {
-            button.classList.add("active");
+            option.selected = true;
         }
 
-        button.textContent = `${speed}x`;
-
-        button.addEventListener("click", () => {
-
-            state.playbackRate = speed;
-
-            state.audio.playbackRate = speed;
-
-            saveSession();
-
-            renderSpeedButtons();
-        });
-
-        dom.speedGrid.appendChild(button);
+        dom.speedSelect.appendChild(option);
     }
+
 }
+
+dom.speedSelect.addEventListener("change", () => {
+
+    const speed =
+        Number(dom.speedSelect.value);
+
+    state.playbackRate = speed;
+
+    state.audio.playbackRate = speed;
+
+    saveSession();
+
+});
 
 /* ==========================================================================
    MARKERS
