@@ -829,6 +829,8 @@ function jumpToMarker(index) {
     state.audio.currentTime =
         state.markers[index].time;
 
+    setLoopSection();
+
     renderMarkers();
 }
 
@@ -986,24 +988,7 @@ dom.loopSectionButton.addEventListener("click", () => {
 
     } else {
 
-        const currentTime =
-            state.audio.currentTime;
-
-        const previous =
-            getPreviousMarkerTime(currentTime);
-
-        const next =
-            getNextMarkerTime(currentTime);
-
-        if (
-            previous == null ||
-            next == null
-        ) {
-            return;
-        }
-
-        state.activeLoopStart = previous;
-        state.activeLoopEnd = next;
+        setLoopSection();
 
         state.loopMode = "section";
     }
@@ -1023,6 +1008,28 @@ dom.loopTrackButton.addEventListener("click", () => {
 
     renderLoopButtons();
 });
+
+function setLoopSection() {
+
+        const currentTime =
+            state.audio.currentTime;
+
+        const previous =
+            getPreviousMarkerTime(currentTime);
+
+        const next =
+            getNextMarkerTime(currentTime);
+
+        if (
+            previous == null ||
+            next == null
+        ) {
+            return;
+        }
+
+        state.activeLoopStart = previous;
+        state.activeLoopEnd = next;
+}
 
 function renderLoopButtons() {
 
@@ -1131,6 +1138,8 @@ dom.timelineBar.addEventListener("click", (event) => {
 
     state.audio.currentTime =
         ratio * state.audio.duration;
+
+    setLoopSection();
 });
 
 /* ==========================================================================
